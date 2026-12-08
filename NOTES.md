@@ -192,12 +192,30 @@ Blog: https://romern.me/blog/hp-printer-backup-decryption/
   (`CFWUpdateConfig`, `CWebFWUpdateLedmConfig`, etc. — MSVC C++ RTTI mangled
   names) and VeriSign/Symantec code-signing certs (irrelevant — just the
   installer's own Authenticode signature, not firmware signing).
-- Still undecided: keep pushing on statically analyzing EnterpriseDU.exe to
-  find the real decode routine (could let us build fully custom signed-ish
-  firmware), vs. pivot to capturing live USB traffic between PC and printer
-  (Wireshark/USBPcap) during an actual (stock, legitimate) firmware update to
-  observe the real wire protocol without needing to break the encryption at
-  all first.
+- **RESOLVED: EnterpriseDU.exe does NOT contain the decode logic.** Checked
+  its import table — only generic Windows `CRYPT32.dll` calls
+  (`CryptCreateHash`/`CryptHashData`/`CryptGetHashParam`, basic hashing, no
+  AES/bcrypt/CNG). No AES S-box, SHA round-constant, or other crypto-constant
+  byte signatures found anywhere in either `EnterpriseDU.exe` or
+  `EnterpriseDUUI.dll`. Conclusion: the Windows tool just computes a simple
+  hash for the DownloadID version-match check and then streams the `.ful`
+  file's bytes as-is to the printer over USB/print-channel (PJL job). **The
+  actual decode/verify/flash logic runs entirely on the printer's own CPU**,
+  using secrets baked into its own firmware — which we don't have, because we
+  don't have a flash dump. This mirrors Romern's `.ful2` case exactly: they
+  also had to get the decode logic from the *device's own* filesystem
+  (`fwupd` binary), not from the PC-side installer.
+- **Implication: pure software/PC-side analysis has hit its natural limit for
+  now.** Cracking this format for real requires bytes off the chip —
+  either a successful SPI flash dump, or UART/bootloader interaction. Capturing
+  USB traffic during a legit firmware update would NOT help with this specific
+  problem (the PC side just relays opaque bytes unchanged; the interesting
+  work happens invisibly on-device). USB capture is still useful for other
+  reasons (understanding ink-level/status queries, the "HP Services"
+  interface in general) but won't reveal the firmware decode key.
+- **Bottom line: back to needing physical access for the next real
+  breakthrough** — either get the EZP2023+/SPI-clip reading reliably, or
+  get the J11 UART header soldered and probe the bootloader directly.
 
 ## Risk notes
 - Physical probing risk: bricking via bad flash write or wrong voltage on a
