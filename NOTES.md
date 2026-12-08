@@ -17,18 +17,60 @@ we can push it (stretch goal: Doom).
   advisory covering a wide range of HP print products.
 
 ## Status
-- [ ] Open case, identify mainboard SoC/MCU part number
-- [ ] Identify flash chip (if socketed/clippable)
-- [ ] Find UART/debug header (look for 3-4 unpopulated pads near SoC)
-- [ ] Get boot log via USB-TTL adapter
-- [ ] Dump firmware (UART bootloader cmd, or flash clip read)
-- [ ] Identify OS/RTOS running (binwalk/strings on dump)
-- [ ] Find code-exec path (debug shell / JTAG / vuln update mechanism)
-- [ ] Re-evaluate Doom feasibility once we know what's actually in there
+- [ ] Open case, identify mainboard SoC/MCU part number — confirm it matches lead below
+- [ ] Confirm flash chip part number (Winbond W25Q128JVSQ expected)
+- [ ] Find UART header — unpopulated 4-pin header near USB socket (per sibling-device RE)
+- [ ] Get boot log via USB-TTL adapter @ 115200 8N1
+- [ ] Dump firmware (flash clip + CH341A/Bus Pirate + flashrom, 16MB)
+- [ ] Set up arm-none-eabi-gcc bare-metal toolchain (-mbig-endian -mcpu=arm946e-s)
+- [ ] Get custom code running on-chip (OpenBeken port as reference/base)
+- [ ] Decide Doom output path: UART ASCII-art stream vs Wi-Fi-streamed framebuffer to browser
+- [ ] Port doomgeneric (or similarly minimal portable Doom engine) with chosen I/O backend
 
 ## Findings
 
-(nothing yet — waiting on mainboard photos)
+### MAJOR LEAD (2026-12-08): sibling device already reverse-engineered
+A near-identical HP DeskJet (2620, same chassis-era family as the 3752) has been
+publicly reverse-engineered on Elektroda:
+"An old printer as an Arduino? Reverse engineering and custom firmware for a
+Wi-Fi printer" — https://www.elektroda.com/news/news4187098.html
+(Polish original: https://www.elektroda.pl/news/news4187098.html)
+
+Key facts from that writeup, to verify/replicate on the 3752:
+- **SoC:** Marvell 88PAAX01-BPK2 — ARM946E-S core, big-endian mode, 16KB I-cache,
+  8KB D-cache, 8KB ITCM. No public datasheet exists; chip is undocumented by
+  Marvell publicly. Factory firmware self-identifies as "AXON RevA .0 fab0 Marvel".
+  Matches our 3752's datasheet spec of 360MHz exactly — very likely the same or
+  a closely related chip revision.
+- **RAM:** 64MB DDR (matches 3752 datasheet).
+- **Flash:** 16MB SPI NOR, Winbond W25Q128JVSQ — a standard, well-documented part.
+- **Wi-Fi:** Broadcom BCM43143 module, enabled via GPIO12 (WL_REG_ON pin).
+- **UART:** unpopulated 4-pin header next to the USB socket. No soldering to
+  random pads needed — just populate/probe that header. 115200 baud, 8N1.
+  Factory firmware dumps a lot of boot/debug info over this UART.
+- **Firmware dump method:** flash chip is clippable/standard SPI, dumpable with
+  typical flashrom-compatible hardware (CH341A, Bus Pirate, etc). Older Bus
+  Pirate firmware caps SPI speed at 2MHz — use firmware 6.2+ if going that route.
+- **Toolchain:** `arm-none-eabi-gcc -mbig-endian -mcpu=arm946e-s`, no standard
+  library — pure bare-metal.
+- **Result achieved:** full custom firmware running on the chip, ported to the
+  OpenBeken framework (open-source multi-platform IoT firmware). Custom image
+  ~391KB vs ~5.1MB stock. Supports OTA reflash over UART, USB CDC, or Wi-Fi.
+  This proves arbitrary code execution is achievable on this chip family —
+  the hard part of this whole project has a working precedent.
+- **No display found/mentioned** on their unit — consistent with the 3752
+  having no screen, just status LEDs/buttons. Any Doom output has to leave
+  the chip via UART (text/ASCII framebuffer to a terminal) or Wi-Fi (stream
+  framebuffer to a browser on another device). Still counts as running on
+  the printer's own silicon, same spirit as every other "Doom on tiny
+  hardware" stunt — just no built-in screen to show it on directly.
+
+### Open questions before we commit to a build plan
+- Does the 3752 board actually carry the 88PAAX01 + W25Q128JVSQ combo, or a
+  revision/variant? Need mainboard photos to confirm.
+- Does the 3752's UART header exist in the same unpopulated-near-USB spot?
+- Any firmware-level differences between 2620 and 3752 that'd change the
+  memory map / boot process OpenBeken's port relies on?
 
 ## Risk notes
 - Physical probing risk: bricking via bad flash write or wrong voltage on a
