@@ -83,7 +83,16 @@ Key facts from that writeup, to verify/replicate on the 3752:
   SPI NOR — same capacity as reference device's Winbond W25Q128JVSQ, different
   vendor, but pin-compatible/standard SPI NOR. flashrom supports this part
   directly (`MX25L12835F`/`MX25L12833F` family).
-- UART header location not yet confirmed — next physical step.
+- **Debug header FOUND:** `J11`, an 8-pin (2x4) through-hole header located
+  immediately next to the main board's USB-B connector. Pins are physically
+  populated (visible copper pins), not just bare pads. 8 pins is more than the
+  reference device's minimal 4-pin UART header — likely a combined debug
+  header carrying UART plus extra lines (JTAG subset, reset, boot-mode select,
+  or power). Pin functions not yet identified — no silkscreen labels visible.
+  Next step: identify GND/TX/RX (and whatever else) safely before connecting
+  anything, via continuity + voltage checks with a multimeter, then a
+  USB-TTL adapter to catch boot-time output at 115200 8N1 (per reference
+  device's known baud rate — not yet confirmed to apply here).
 
 ## Risk notes
 - Physical probing risk: bricking via bad flash write or wrong voltage on a
