@@ -66,11 +66,24 @@ Key facts from that writeup, to verify/replicate on the 3752:
   hardware" stunt — just no built-in screen to show it on directly.
 
 ### Open questions before we commit to a build plan
-- Does the 3752 board actually carry the 88PAAX01 + W25Q128JVSQ combo, or a
-  revision/variant? Need mainboard photos to confirm.
+- ~~Does the 3752 board actually carry the 88PAAX01 + W25Q128JVSQ combo?~~
+  CONFIRMED 2026-12-08 via mainboard photos (see below).
 - Does the 3752's UART header exist in the same unpopulated-near-USB spot?
+  (not yet checked)
 - Any firmware-level differences between 2620 and 3752 that'd change the
   memory map / boot process OpenBeken's port relies on?
+
+### CONFIRMED on actual 3752 board (2026-12-08, from photos)
+- **SoC:** Marvell `88PAAX01-BPK2` — chip marking read directly off the board,
+  exact match to the 2620 writeup. Also marked `1825-0441 N21KS70.7JW 1824 AOE TW`.
+- **Wi-Fi:** Broadcom `BCM943143EDSBP` module, HP part `SDGOB-1392`
+  (HP PN: 1150-7969) — exact match to reference device's BCM43143/GPIO12 setup.
+- **RAM:** Zentel `A3S56D40GTP-50` (DDR).
+- **Flash:** Macronix `MX25L12833F` (marked "MXIC 25L1283... M21-10G"), 16MB
+  SPI NOR — same capacity as reference device's Winbond W25Q128JVSQ, different
+  vendor, but pin-compatible/standard SPI NOR. flashrom supports this part
+  directly (`MX25L12835F`/`MX25L12833F` family).
+- UART header location not yet confirmed — next physical step.
 
 ## Risk notes
 - Physical probing risk: bricking via bad flash write or wrong voltage on a
